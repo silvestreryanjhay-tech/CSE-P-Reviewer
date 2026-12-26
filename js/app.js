@@ -4,7 +4,7 @@ const root = document.documentElement;
 const hostTheme = root.getAttribute('data-theme');
 const KEY = 'csepro2027';
 const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', voice: 'off', size: '20', timed: 'no',
-  name: '', accent: 'blue', motion: 'on', pitch: '1.45', rate: '1.05', secs: '67', target: '80', explain: 'on' };
+  name: '', accent: 'blue', motion: 'on', pitch: '1.45', rate: '1.05', secs: '67', target: '80', explain: 'on', passed: {}, topic: 'num' };
 let S = { ...DEFAULTS };
 
 const CATEGORY = {
@@ -23,7 +23,12 @@ const catName = k => CATEGORY[k][S.lang][0];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const total = Object.values(C).reduce((n, c) => n + c.q.length, 0);
 const item = ([c, i]) => C[c].q[i];
-const explain = ([c, i]) => (S.lang === 'tl' ? C[c].q[i][5] : EXPLAIN_EN[c][i]);
+// Batch 1 English explanations are in EXPLAIN_EN; newer batches carry their own
+const explain = ([c, i]) => {
+  const d = C[c].q[i];
+  return S.lang === 'tl' ? d[5] : d[7] || EXPLAIN_EN[c][i] || d[5];
+};
+const passed = k => S.passed[k] || 0; // number of batches passed in a category
 const daysLeft = () => Math.ceil((new Date('2027-03-14T00:00:00+08:00') - Date.now()) / 864e5);
 const clock = s => {
   const h = s / 3600 | 0, m = s % 3600 / 60 | 0;
@@ -58,7 +63,7 @@ function applySettings() {
 }
 
 // ===== Quiz logic =====
-function start(quiz, list) {
+function start(quiz, list, batch = null) {
   if (!list) {
     const keys = quiz === 'mix' ? Object.keys(C) : [quiz];
     const pools = keys.map(k => shuffle(C[k].q.map((_, i) => [k, i])));
@@ -73,14 +78,25 @@ function start(quiz, list) {
     list = pools.flatMap((p, i) => p.slice(0, take[i]));
   }
   Object.assign(S, {
-    view: 'quiz', quiz, at: 0, ask: false, filter: 'all', ans: {}, flag: {},
+    view: 'quiz', quiz, batch, unlocked: null, at: 0, ask: false, filter: 'all', ans: {}, flag: {},
     set: list.map(r => ({ r, o: shuffle([0, 1, 2, 3]) })),
     end: S.timed === 'yes' ? Date.now() + list.length * S.secs * 1000 : 0,
     began: Date.now()
   });
   go();
 }
+function startBatch(key, batch) {
+  const from = C[key].batches.slice(0, batch).reduce((a, b) => a + b, 0);
+  const list = Array.from({ length: C[key].batches[batch] }, (_, i) => [key, from + i]);
+  start(key, shuffle(list), batch);
+}
 function submit() {
+  // reaching the target on the newest batch unlocks the next one
+  const score = S.set.filter((_, i) => S.ans[i] === 0).length;
+  if (S.batch !== null && score / S.set.length * 100 >= +S.target && S.batch === passed(S.quiz)) {
+    S.passed = { ...S.passed, [S.quiz]: S.batch + 1 };
+    if (S.batch + 1 < C[S.quiz].batches.length) S.unlocked = S.batch + 1;
+  }
   const now = S.end ? Math.min(Date.now(), S.end) : Date.now();
   S.took = Math.round((now - S.began) / 1000);
   S.view = 'results';
@@ -88,11 +104,10 @@ function submit() {
 }
 
 // ===== Shared pieces =====
+const navButton = (view, label) => `<button data-a="${view}"${S.view === view ? ' aria-current="page"' : ''}>${label}</button>`;
 const nav = () => `<nav><span class="brand">CSE Pro Reviewer</span>
-  <button data-a="front">${t('Home', 'Home')}</button>
-  <button data-a="home">${t('Categories', 'Mga Category')}</button>
-  <button data-a="settings">Settings</button>
-  <button class="primary" data-a="mix">${t('Mock exam', 'Mock exam')}</button></nav>`;
+  ${navButton('front', 'Home')}${navButton('home', 'Quiz')}${navButton('study', 'Reviewer')}${navButton('settings', 'Settings')}
+  <button class="primary" data-a="mix">Mock exam</button></nav>`;
 const foot = () => `<footer>${t('Unofficial practice reviewer. Not affiliated with the Civil Service Commission.', 'Unofficial practice reviewer ito at hindi galing sa Civil Service Commission.')}</footer>`;
 const select = (key, label, options) => `<div class="field"><label for="${key}">${label}</label>
   <select id="${key}">${options.map(([v, text]) => `<option value="${v}"${S[key] === v ? ' selected' : ''}>${text}</option>`).join('')}</select></div>`;
@@ -147,18 +162,40 @@ function front() {
     ${days > 0 ? `<p class="count"><b>${days}</b><span>${t('days until the exam', 'days bago ang exam')}<br>March 14, 2027</span></p>` : ''}
     <h1>${t('Pass the CSE Professional.', 'Ipasa natin ang CSE Professional.')}</h1>
     <p class="lead">${t('Practice by category or take a mock exam. Your score and the correct answers appear after you submit.', 'Mag-practice per category o mag-mock exam. Makikita mo ang score at tamang sagot pagkatapos.')}</p>
-    <div class="row"><button class="primary big" data-a="home">${t('Start reviewing', 'Simulan ang review')}</button><button class="big" data-a="mix">${t('Take a mock exam', 'Mag-mock exam')}</button></div></div>
+    <div class="row"><button class="primary big" data-a="home">${t('Start reviewing', 'Simulan ang review')}</button><button class="big" data-a="study">${t('Read the reviewer', 'Basahin ang reviewer')}</button><button class="big" data-a="mix">${t('Take a mock exam', 'Mag-mock exam')}</button></div></div>
     <div class="mascot"><div class="bubble"><span id="say">${esc(message().slice(0, typed))}</span></div>${STUDENT}
       ${canSpeak ? `<button data-a="voice" aria-pressed="${S.voice === 'on'}">${S.voice === 'on' ? t('Turn voice off', 'Patayin ang boses') : t('Turn voice on', 'Buksan ang boses')}</button>` : ''}</div></section>${foot()}`;
 }
 
+function batchButton(key, b) {
+  const done = b < passed(key), locked = b > passed(key);
+  const note = done ? t('Passed', 'Pasado') : locked ? 'Locked' : `${C[key].batches[b]} items`;
+  return `<button class="batch ${done ? 'done' : ''}" data-a="batch" data-v="${key}" data-k="${b}"${locked ? ' disabled' : ''}><b>Batch ${b + 1}</b><small>${note}</small></button>`;
+}
 function home() {
-  return `${nav()}<h2>${t('Categories', 'Mga Category')}</h2><div class="row">${quizOptions()}</div>
+  return `${nav()}<h2>Quiz</h2><p class="soft">${t(`Score ${S.target}% or higher on a batch to unlock the next one.`, `Maka-${S.target}% pataas sa isang batch para ma-unlock ang susunod.`)}</p>
+    <div class="row">${select('timed', 'Timer', [['no', t('Off', 'Wala')], ['yes', t(`On (${S.secs} sec per item)`, `Meron (${S.secs} sec/item)`)]])}</div>
     <div class="grid">${Object.entries(C).map(([k, c]) => `<article class="sheet card"><span class="icon" aria-hidden="true">${CATEGORY[k].icon}</span>
-      <h3>${catName(k)}</h3><p>${CATEGORY[k][S.lang][1]}<br><b>${c.q.length} questions</b></p>
-      <button class="primary" data-a="cat" data-v="${k}">${t('Start', 'Simulan')}</button></article>`).join('')}</div>
-    <div class="sheet mock"><div><h3>Mixed mock exam</h3><span class="soft">${t('A mix from every category.', 'Halo-halo mula sa lahat ng category.')}</span></div>
+      <h3>${catName(k)}</h3><p>${CATEGORY[k][S.lang][1]}<br><b>${passed(k)} / ${c.batches.length} batches ${t('passed', 'pasado')}</b></p>
+      <div class="batches">${c.batches.map((_, b) => batchButton(k, b)).join('')}</div></article>`).join('')}</div>
+    <div class="sheet mock"><div><h3>Mixed mock exam</h3><span class="soft">${t('A mix from every category and batch.', 'Halo-halo mula sa lahat ng category at batch.')}</span></div>
       <button class="primary" data-a="mix">${t('Start mock exam', 'Simulan ang mock exam')}</button></div>${foot()}`;
+}
+
+// Read-only reviewer: study notes plus every question with its answer
+function study() {
+  const k = C[S.topic] ? S.topic : 'num', tl = S.lang === 'tl';
+  // only unlocked batches, so locked questions stay new
+  const open = C[k].q.slice(0, C[k].batches.slice(0, passed(k) + 1).reduce((a, b) => a + b, 0));
+  return `${nav()}<h2>Reviewer</h2><p class="soft">${t('Just read. No score, no timer.', 'Basa lang. Walang score, walang timer.')}</p>
+    <div class="row chips">${Object.keys(C).map(key => `<button data-a="topic" data-v="${key}" class="${key === k ? 'primary' : ''}">${catName(key)}</button>`).join('')}</div>
+    <div class="reading">
+    <h3>${t('Lessons', 'Mga aralin')}</h3>
+    ${LESSONS[k].map(l => `<article class="sheet"><h3>${l[tl ? 1 : 0]}</h3><p>${l[tl ? 3 : 2]}</p>${l[4] ? `<p class="example">${t('Example', 'Halimbawa')}: ${esc(l[4])}</p>` : ''}</article>`).join('')}
+    <h3>${t('Questions with answers', 'Mga tanong na may sagot')} (${open.length})</h3>
+    ${open.map((d, i) => `<article class="sheet">${d[6] ? `<p class="passage">${esc(d[6])}</p>` : ''}<p class="q"><b>${i + 1}. ${esc(d[0])}</b></p>
+      <p class="pass"><b>${t('Answer', 'Sagot')}: ${esc(d[1])}</b></p><p class="soft">${esc(explain([k, i]))}</p></article>`).join('')}
+    </div>${foot()}`;
 }
 
 // One settings row: title, short note, and the control
@@ -183,7 +220,7 @@ function settings() {
       setting(t('Text size', 'Laki ng text'), '', choices('text', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]))
     ])}
     ${group('Quiz', [
-      setting(t('Number of items', 'Ilang items'), t('Per quiz', 'Bawat quiz'), choices('size', [['10', '10'], ['20', '20'], ['50', '50'], ['all', t('All', 'Lahat')]])),
+      setting(t('Number of items', 'Ilang items'), t('For the mock exam', 'Para sa mock exam'), choices('size', [['10', '10'], ['20', '20'], ['50', '50'], ['all', t('All', 'Lahat')]])),
       setting('Timer', t('Submits automatically at zero', 'Kusang magsu-submit pag ubos'), choices('timed', [['no', 'Off'], ['yes', 'On']])),
       setting(t('Time per item', 'Oras bawat item'), t('Used when the timer is on', 'Gamit kapag naka-on ang timer'), choices('secs', [['45', '45s'], ['67', '67s'], ['90', '90s']])),
       setting(t('Target score', 'Target score'), t('Your personal goal', 'Sarili mong goal'), choices('target', [['75', '75%'], ['80', '80%'], ['85', '85%'], ['90', '90%']])),
@@ -234,7 +271,9 @@ function results() {
     <div class="score ${pct >= +S.target ? 'pass' : 'fail'}">${score}/${set.length}</div>
     <h2>${pct.toFixed(1)}% · ${pct >= +S.target ? t(`You reached your ${S.target}% target. Great job!`, `Pasado sa ${S.target}% target mo. Galing!`) : t(`Below your ${S.target}% target. Review and try again.`, `Kulang pa sa ${S.target}% target mo. Review ulit, kaya yan.`)}</h2>
     <div class="sheet">${Object.entries(by).map(([k, [r, n]]) => `<div class="stat"><span>${catName(k)}</span><b>${r}/${n}</b><div class="bar"><i style="width:${r / n * 100}%"></i></div></div>`).join('')}</div>
-    <div class="row actions"><button class="primary" data-a="home">${t('Back to categories', 'Bumalik sa categories')}</button>${score < set.length ? `<button data-a="retry">${t('Retake missed items', 'Ulitin ang mga mali')}</button>` : ''}</div>
+    ${S.unlocked !== null && S.unlocked !== undefined ? `<div class="sheet mock" role="status"><b>${t(`Batch ${S.unlocked + 1} is now unlocked!`, `Na-unlock mo na ang Batch ${S.unlocked + 1}!`)}</b>
+      <button class="primary" data-a="batch" data-v="${S.quiz}" data-k="${S.unlocked}">${t('Start it', 'Simulan')}</button></div>` : ''}
+    <div class="row actions"><button class="primary" data-a="home">${t('Back to quiz', 'Bumalik sa quiz')}</button>${score < set.length ? `<button data-a="retry">${t('Retake missed items', 'Ulitin ang mga mali')}</button>` : ''}</div>
     <h2>${t('Answers', 'Mga sagot')}</h2><div class="row">${tab('all', t('All', 'Lahat'))}${tab('wrong', t('Wrong and blank only', 'Mali at blangko lang'))}</div>
     ${shown.map(i => {
       const q = set[i], d = item(q.r);
@@ -286,10 +325,13 @@ setInterval(() => {
 }, 50);
 
 // ===== Rendering and events =====
-const PAGES = { front, home, settings, quiz, results };
+const PAGES = { front, home, study, settings, quiz, results };
 function render() {
   applySettings();
   app.innerHTML = (PAGES[S.view] || front)();
+  // keep the selected category visible in the swipeable row on phones
+  const chip = app.querySelector('.chips .primary');
+  if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - chip.parentElement.offsetLeft;
 }
 function go() {
   if (canSpeak) speechSynthesis.cancel();
@@ -302,10 +344,11 @@ app.addEventListener('click', e => {
   if (!button) return;
   const { a, k, v } = button.dataset;
   if (a === 'mix') return start('mix');
-  if (a === 'cat') return start(v);
+  if (a === 'batch') return startBatch(v, +k);
+  if (a === 'topic') { S.topic = v; return go(); }
   if (a === 'retry') return start('retry', shuffle(S.set.filter((_, i) => S.ans[i] !== 0).map(q => q.r)));
   if (a === 'submit') return submit();
-  if (a === 'front' || a === 'home' || a === 'settings') { S.view = a; return go(); }
+  if (a === 'front' || a === 'home' || a === 'study' || a === 'settings') { S.view = a; return go(); }
   if (a === 'prev' || a === 'next' || a === 'jump') {
     S.at = a === 'jump' ? +v : S.at + (a === 'next' ? 1 : -1);
     S.ask = false;
@@ -316,7 +359,7 @@ app.addEventListener('click', e => {
     if (k === 'voice' && v === 'off' && canSpeak) speechSynthesis.cancel();
   }
   if (a === 'test') return speak(message(), true);
-  if (a === 'reset') S = { ...DEFAULTS, view: 'settings' };
+  if (a === 'reset') S = { ...DEFAULTS, view: 'settings', passed: S.passed }; // keeps unlocked batches
   if (a === 'voice') {
     S.voice = S.voice === 'on' ? 'off' : 'on';
     if (S.voice === 'off') speechSynthesis.cancel();
@@ -329,6 +372,7 @@ app.addEventListener('click', e => {
   if (a === 'cancel') S.ask = false;
   save();
   render();
+  if (a === 'ask') app.querySelector('[role=alert]').scrollIntoView({ block: 'center' });
 });
 app.addEventListener('change', e => {
   if (!['SELECT', 'INPUT'].includes(e.target.tagName)) return;
