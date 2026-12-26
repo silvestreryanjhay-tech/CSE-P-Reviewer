@@ -51,3 +51,8 @@ nav button{padding:8px 14px}
 .mock{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--soft);font-size:.92rem}
 @media (max-width:720px){.hero{grid-template-columns:1fr}nav .brand{width:100%}}
+/* settings and helpers */
+.field{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.form{display:flex;flex-direction:column;gap:14px;max-width:560px}
+.form .field{justify-content:space-between}
+.actions{margin:16px 0}.push{margin-left:auto}
