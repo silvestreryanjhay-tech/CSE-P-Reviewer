@@ -3,7 +3,7 @@ const app = document.getElementById('app');
 const root = document.documentElement;
 const hostTheme = root.getAttribute('data-theme');
 const KEY = 'csepro2027';
-const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', size: '20', timed: 'no' };
+const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', voice: 'off', size: '20', timed: 'no' };
 let S = { ...DEFAULTS };
 
 const CATEGORY = {
@@ -106,7 +106,10 @@ const CHEERS = [
   ['Missed one? Now you know it.', 'May mali? At least alam mo na ngayon.'],
   ['Rest well, then review again.', 'Magpahinga rin, tapos review ulit.']
 ];
-let cheer = 0;
+let cheer = 0;   // which message is showing
+let typed = 0;   // how many letters of it are on screen
+const canSpeak = 'speechSynthesis' in window;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Original drawing of an examinee at a desk, holding a pencil
 const STUDENT = `<svg class="student" viewBox="0 0 320 300" aria-hidden="true">
@@ -118,7 +121,9 @@ const STUDENT = `<svg class="student" viewBox="0 0 320 300" aria-hidden="true">
     <path class="s-shirt" d="M136 188l24 18 24-18" fill="none"/>
     <ellipse class="s-skin" cx="160" cy="122" rx="46" ry="50"/>
     <path class="s-hair" d="M112 116c0-36 20-54 50-54 28 0 48 18 48 50-24-2-44-12-54-28-8 16-24 28-44 32z"/>
-    <path d="M136 120q7-7 14 0M172 120q7-7 14 0M143 143q17 17 36 0" fill="none"/>
+    <path d="M136 120q7-7 14 0M172 120q7-7 14 0" fill="none"/>
+    <path class="smile" d="M143 143q17 17 36 0" fill="none"/>
+    <ellipse class="mouth" cx="161" cy="150" rx="11" ry="9"/>
     <path class="s-shirt" d="M226 224c18-6 28-24 30-54l-24-4c-2 20-8 30-20 36z"/>
     <path class="s-pencil" d="M234 72h20v82h-20z"/>
     <path class="s-skin" d="M234 72l10-24 10 24z"/>
@@ -138,7 +143,8 @@ function front() {
     <h1>${t('Pass the CSE Professional.', 'Ipasa natin ang CSE Professional.')}</h1>
     <p class="lead">${t('Practice by category or take a mock exam. Your score and the correct answers appear after you submit.', 'Mag-practice per category o mag-mock exam. Makikita mo ang score at tamang sagot pagkatapos.')}</p>
     <div class="row"><button class="primary big" data-a="home">${t('Start reviewing', 'Simulan ang review')}</button><button class="big" data-a="mix">${t('Take a mock exam', 'Mag-mock exam')}</button></div></div>
-    <div class="mascot"><button class="bubble" data-a="cheer" aria-live="polite">${t(...CHEERS[cheer])}</button>${STUDENT}</div></section>
+    <div class="mascot"><div class="bubble"><span id="say">${t(...CHEERS[cheer]).slice(0, typed)}</span></div>${STUDENT}
+      ${canSpeak ? `<button data-a="voice" aria-pressed="${S.voice === 'on'}">${S.voice === 'on' ? t('Turn voice off', 'Patayin ang boses') : t('Turn voice on', 'Buksan ang boses')}</button>` : ''}</div></section>
     <div class="head"><h2>${t('Choose a category', 'Pumili ng category')}</h2><span class="soft">${total} questions</span></div>
     <ul class="list">${Object.entries(C).map(([k, c]) => `<li><span class="icon" aria-hidden="true">${CATEGORY[k].icon}</span>
       <span class="name"><b>${catName(k)}</b><small>${c.q.length} questions</small></span>
@@ -207,13 +213,42 @@ function results() {
     }).join('') || `<p class="sheet">${t('No mistakes. Perfect!', 'Walang mali. Perfect!')}</p>`}`;
 }
 
+// ===== Talking mascot =====
+function speak(line) {
+  if (!canSpeak || S.voice !== 'on') return;
+  speechSynthesis.cancel();
+  const voice = new SpeechSynthesisUtterance(line);
+  voice.lang = S.lang === 'tl' ? 'fil-PH' : 'en-US';
+  speechSynthesis.speak(voice);
+}
+// Types the message letter by letter, pauses, then moves to the next one
+setInterval(() => {
+  const bubble = document.getElementById('say');
+  if (!bubble) return;
+  const line = t(...CHEERS[cheer]);
+  if (typed === 0) speak(line);
+  typed = calm.matches ? Math.max(typed + 1, line.length) : typed + 1;
+  bubble.textContent = line.slice(0, typed);
+  const talking = !calm.matches && typed < line.length;
+  const speaking = canSpeak && S.voice === 'on' && speechSynthesis.speaking;
+  document.querySelector('.student').classList.toggle('talking', talking || speaking);
+  if (typed > line.length + 70 && !speaking) {
+    cheer = (cheer + 1) % CHEERS.length;
+    typed = 0;
+  }
+}, 50);
+
 // ===== Rendering and events =====
 const PAGES = { front, home, settings, quiz, results };
 function render() {
   applySettings();
   app.innerHTML = (PAGES[S.view] || front)();
 }
-function go() { save(); render(); scrollTo(0, 0); }
+function go() {
+  if (canSpeak) speechSynthesis.cancel();
+  typed = 0;
+  save(); render(); scrollTo(0, 0);
+}
 
 app.addEventListener('click', e => {
   const button = e.target.closest('[data-a]');
@@ -230,7 +265,11 @@ app.addEventListener('click', e => {
     return go();
   }
   if (a === 'reset') S = { ...DEFAULTS, view: 'settings' };
-  if (a === 'cheer') cheer = (cheer + 1) % CHEERS.length;
+  if (a === 'voice') {
+    S.voice = S.voice === 'on' ? 'off' : 'on';
+    if (S.voice === 'off') speechSynthesis.cancel();
+    typed = 0; // say the current message again from the start
+  }
   if (a === 'pick') S.ans[S.at] = +v;
   if (a === 'flag') S.flag[S.at] = !S.flag[S.at];
   if (a === 'filter') S.filter = v;
