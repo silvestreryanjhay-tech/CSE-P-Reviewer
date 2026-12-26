@@ -64,3 +64,10 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 .form{display:flex;flex-direction:column;gap:14px;max-width:560px}
 .form .field{justify-content:space-between}
 .actions{margin:16px 0}.push{margin-left:auto}
+/* talking mascot */
+.bubble{display:flex;align-items:center;justify-content:center;margin:0 auto;background:var(--sheet);min-height:84px;width:290px;max-width:100%}
+.mouth{display:none;transform-origin:161px 150px}
+.talking .smile{display:none}
+.talking .mouth{display:block;animation:talk .26s ease-in-out infinite alternate}
+@keyframes talk{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+.mascot>button{margin-top:12px}
