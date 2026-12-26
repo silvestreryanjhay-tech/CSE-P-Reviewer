@@ -89,7 +89,7 @@ function submit() {
 const nav = () => `<nav><span class="brand">CSE Pro Reviewer</span>
   <button data-a="front">${t('Home', 'Home')}</button>
   <button data-a="home">${t('Categories', 'Mga Category')}</button>
-  <button data-a="settings" aria-label="${t('Settings', 'Settings')}">⚙ ${t('Settings', 'Settings')}</button>
+  <button data-a="settings">Settings</button>
   <button class="primary" data-a="mix">${t('Mock exam', 'Mock exam')}</button></nav>`;
 const foot = () => `<footer>${t('Unofficial practice reviewer. Not affiliated with the Civil Service Commission.', 'Unofficial practice reviewer ito at hindi galing sa Civil Service Commission.')}</footer>`;
 const select = (key, label, options) => `<div class="field"><label for="${key}">${label}</label>
@@ -99,17 +99,50 @@ const quizOptions = () =>
   select('timed', 'Timer', [['no', t('Off', 'Wala')], ['yes', t('On (67 sec per item)', 'Meron (67 sec/item)')]]);
 
 // ===== Pages =====
+// ===== Front page =====
+const CHEERS = [
+  ['Good luck, future civil servant!', 'Good luck, future civil servant!'],
+  ['One item at a time. You can do this.', 'Isa-isa lang. Kaya mo yan!'],
+  ['Missed one? Now you know it.', 'May mali? At least alam mo na ngayon.'],
+  ['Rest well, then review again.', 'Magpahinga rin, tapos review ulit.']
+];
+let cheer = 0;
+
+// Original drawing of an examinee at a desk, holding a pencil
+const STUDENT = `<svg class="student" viewBox="0 0 320 300" aria-hidden="true">
+  <circle class="s-back" cx="160" cy="150" r="132"/>
+  <g class="s-line">
+    <path class="s-hair" d="M98 128c-8-52 22-82 64-82s70 28 62 84c-3 22 2 40 10 52-20 8-38 4-46-8H122c-10 14-28 16-42 8 14-14 20-32 18-54z"/>
+    <path class="s-shirt" d="M76 262c4-52 34-76 84-76s80 24 84 76z"/>
+    <path class="s-skin" d="M145 160h30v30c-8 12-22 12-30 0z"/>
+    <path class="s-shirt" d="M136 188l24 18 24-18" fill="none"/>
+    <ellipse class="s-skin" cx="160" cy="122" rx="46" ry="50"/>
+    <path class="s-hair" d="M112 116c0-36 20-54 50-54 28 0 48 18 48 50-24-2-44-12-54-28-8 16-24 28-44 32z"/>
+    <path d="M136 120q7-7 14 0M172 120q7-7 14 0M143 143q17 17 36 0" fill="none"/>
+    <path class="s-shirt" d="M226 224c18-6 28-24 30-54l-24-4c-2 20-8 30-20 36z"/>
+    <path class="s-pencil" d="M234 72h20v82h-20z"/>
+    <path class="s-skin" d="M234 72l10-24 10 24z"/>
+    <path d="M241 55l3-7 3 7z"/>
+    <circle class="s-skin" cx="244" cy="158" r="17"/>
+    <path class="s-desk" d="M24 254h272v20H24z"/>
+    <path class="s-paper" d="M92 254l12-22h92l12 22z"/>
+    <path d="M116 240h30M156 240h30M112 247h40M162 247h30" fill="none"/>
+    <circle class="s-skin" cx="90" cy="248" r="13"/>
+  </g>
+</svg>`;
+
 function front() {
   const days = daysLeft();
   return `${nav()}<section class="hero"><div>
-    ${days > 0 ? `<span class="pill">${days} ${t('days to go · March 14, 2027', 'days bago ang exam · March 14, 2027')}</span>` : ''}
+    ${days > 0 ? `<p class="count"><b>${days}</b><span>${t('days until the exam', 'days bago ang exam')}<br>March 14, 2027</span></p>` : ''}
     <h1>${t('Pass the CSE Professional.', 'Ipasa natin ang CSE Professional.')}</h1>
-    <p class="soft">${t('Practice by category or take a mock exam. Your score and the correct answers appear after you submit.', 'Mag-practice per category o mag-mock exam. Makikita mo ang score at tamang sagot pagkatapos.')}</p>
-    <div class="row"><button class="primary" data-a="home">${t('Start reviewing', 'Simulan ang review')}</button><button data-a="mix">${t('Take a mock exam', 'Mag-mock exam')}</button></div></div>
-    <div class="omr" aria-hidden="true">${[1, 3, 0, 2, 1].map((on, n) => `<div><span>${n + 1}.</span>${[0, 1, 2, 3].map(i => `<i class="${i === on ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div></section>
-    <div class="stats"><div><b>${total}</b>${t('questions', 'questions')}</div><div><b>${Object.keys(C).length}</b>categories</div><div><b>80%</b>target score</div></div>
-    <h2>${t('Choose a category', 'Pumili ng category')}</h2>
-    <div class="row">${Object.keys(C).map(k => `<button data-a="cat" data-v="${k}">${catName(k)}</button>`).join('')}</div>${foot()}`;
+    <p class="lead">${t('Practice by category or take a mock exam. Your score and the correct answers appear after you submit.', 'Mag-practice per category o mag-mock exam. Makikita mo ang score at tamang sagot pagkatapos.')}</p>
+    <div class="row"><button class="primary big" data-a="home">${t('Start reviewing', 'Simulan ang review')}</button><button class="big" data-a="mix">${t('Take a mock exam', 'Mag-mock exam')}</button></div></div>
+    <div class="mascot"><button class="bubble" data-a="cheer" aria-live="polite">${t(...CHEERS[cheer])}</button>${STUDENT}</div></section>
+    <div class="head"><h2>${t('Choose a category', 'Pumili ng category')}</h2><span class="soft">${total} questions</span></div>
+    <ul class="list">${Object.entries(C).map(([k, c]) => `<li><span class="icon" aria-hidden="true">${CATEGORY[k].icon}</span>
+      <span class="name"><b>${catName(k)}</b><small>${c.q.length} questions</small></span>
+      <button data-a="cat" data-v="${k}">${t('Start', 'Simulan')}</button></li>`).join('')}</ul>${foot()}`;
 }
 
 function home() {
@@ -197,6 +230,7 @@ app.addEventListener('click', e => {
     return go();
   }
   if (a === 'reset') S = { ...DEFAULTS, view: 'settings' };
+  if (a === 'cheer') cheer = (cheer + 1) % CHEERS.length;
   if (a === 'pick') S.ans[S.at] = +v;
   if (a === 'flag') S.flag[S.at] = !S.flag[S.at];
   if (a === 'filter') S.filter = v;
