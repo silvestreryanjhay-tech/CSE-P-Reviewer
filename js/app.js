@@ -3,7 +3,8 @@ const app = document.getElementById('app');
 const root = document.documentElement;
 const hostTheme = root.getAttribute('data-theme');
 const KEY = 'csepro2027';
-const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', voice: 'off', size: '20', timed: 'no' };
+const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', voice: 'off', size: '20', timed: 'no',
+  name: '', accent: 'blue', motion: 'on', pitch: '1.45', rate: '1.05', secs: '67', target: '80', explain: 'on' };
 let S = { ...DEFAULTS };
 
 const CATEGORY = {
@@ -51,7 +52,8 @@ function save() {
 function applySettings() {
   const theme = S.theme === 'auto' ? hostTheme : S.theme;
   theme ? root.setAttribute('data-theme', theme) : root.removeAttribute('data-theme');
-  document.body.style.fontSize = S.text === 'large' ? '20px' : '';
+  document.body.style.fontSize = { small: '15px', large: '20px' }[S.text] || '';
+  root.setAttribute('data-accent', S.accent);
   root.lang = S.lang === 'tl' ? 'fil' : 'en';
 }
 
@@ -73,7 +75,7 @@ function start(quiz, list) {
   Object.assign(S, {
     view: 'quiz', quiz, at: 0, ask: false, filter: 'all', ans: {}, flag: {},
     set: list.map(r => ({ r, o: shuffle([0, 1, 2, 3]) })),
-    end: S.timed === 'yes' ? Date.now() + list.length * 67000 : 0,
+    end: S.timed === 'yes' ? Date.now() + list.length * S.secs * 1000 : 0,
     began: Date.now()
   });
   go();
@@ -96,7 +98,7 @@ const select = (key, label, options) => `<div class="field"><label for="${key}">
   <select id="${key}">${options.map(([v, text]) => `<option value="${v}"${S[key] === v ? ' selected' : ''}>${text}</option>`).join('')}</select></div>`;
 const quizOptions = () =>
   select('size', t('Number of items', 'Ilang items'), [['10', '10'], ['20', '20'], ['50', '50'], ['all', t('All', 'Lahat')]]) +
-  select('timed', 'Timer', [['no', t('Off', 'Wala')], ['yes', t('On (67 sec per item)', 'Meron (67 sec/item)')]]);
+  select('timed', 'Timer', [['no', t('Off', 'Wala')], ['yes', t(`On (${S.secs} sec per item)`, `Meron (${S.secs} sec/item)`)]]);
 
 // ===== Pages =====
 // ===== Front page =====
@@ -110,6 +112,9 @@ let cheer = 0;   // which message is showing
 let typed = 0;   // how many letters of it are on screen
 const canSpeak = 'speechSynthesis' in window;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// The greeting uses the reviewer's name if they set one in Settings
+const message = () => (cheer === 0 && S.name ? `Good luck, ${S.name}!` : t(...CHEERS[cheer]));
 
 // Original drawing of an examinee at a desk, holding a pencil
 const STUDENT = `<svg class="student" viewBox="0 0 320 300" aria-hidden="true">
@@ -143,12 +148,8 @@ function front() {
     <h1>${t('Pass the CSE Professional.', 'Ipasa natin ang CSE Professional.')}</h1>
     <p class="lead">${t('Practice by category or take a mock exam. Your score and the correct answers appear after you submit.', 'Mag-practice per category o mag-mock exam. Makikita mo ang score at tamang sagot pagkatapos.')}</p>
     <div class="row"><button class="primary big" data-a="home">${t('Start reviewing', 'Simulan ang review')}</button><button class="big" data-a="mix">${t('Take a mock exam', 'Mag-mock exam')}</button></div></div>
-    <div class="mascot"><div class="bubble"><span id="say">${t(...CHEERS[cheer]).slice(0, typed)}</span></div>${STUDENT}
-      ${canSpeak ? `<button data-a="voice" aria-pressed="${S.voice === 'on'}">${S.voice === 'on' ? t('Turn voice off', 'Patayin ang boses') : t('Turn voice on', 'Buksan ang boses')}</button>` : ''}</div></section>
-    <div class="head"><h2>${t('Choose a category', 'Pumili ng category')}</h2><span class="soft">${total} questions</span></div>
-    <ul class="list">${Object.entries(C).map(([k, c]) => `<li><span class="icon" aria-hidden="true">${CATEGORY[k].icon}</span>
-      <span class="name"><b>${catName(k)}</b><small>${c.q.length} questions</small></span>
-      <button data-a="cat" data-v="${k}">${t('Start', 'Simulan')}</button></li>`).join('')}</ul>${foot()}`;
+    <div class="mascot"><div class="bubble"><span id="say">${esc(message().slice(0, typed))}</span></div>${STUDENT}
+      ${canSpeak ? `<button data-a="voice" aria-pressed="${S.voice === 'on'}">${S.voice === 'on' ? t('Turn voice off', 'Patayin ang boses') : t('Turn voice on', 'Buksan ang boses')}</button>` : ''}</div></section>${foot()}`;
 }
 
 function home() {
@@ -160,13 +161,43 @@ function home() {
       <button class="primary" data-a="mix">${t('Start mock exam', 'Simulan ang mock exam')}</button></div>${foot()}`;
 }
 
+// One settings row: title, short note, and the control
+const setting = (title, note, control) => `<div class="setting"><div><b>${title}</b><small>${note}</small></div>${control}</div>`;
+// A row of buttons where one is selected
+const choices = (key, options) => `<div class="seg" role="group">${options.map(([v, label]) =>
+  `<button data-a="set" data-k="${key}" data-v="${v}" aria-pressed="${S[key] === v}">${label}</button>`).join('')}</div>`;
+const swatches = () => `<div class="swatches" role="group">${['blue', 'green', 'purple', 'pink'].map(c =>
+  `<button class="swatch ${c}" data-a="set" data-k="accent" data-v="${c}" aria-label="${c}" aria-pressed="${S.accent === c}"></button>`).join('')}</div>`;
+const slider = (key, min, max) => `<div class="slider"><input type="range" id="${key}" min="${min}" max="${max}" step="0.05" value="${S[key]}" aria-label="${key}"><output>${(+S[key]).toFixed(2)}</output></div>`;
+const group = (title, rows) => `<section class="sheet group"><h3>${title}</h3>${rows.join('')}</section>`;
+
 function settings() {
+  const onOff = () => [['on', 'On'], ['off', 'Off']];
   return `${nav()}<h2>Settings</h2><p class="soft">${t('Changes are saved on this device.', 'Naka-save ang mga pagbabago sa device na ito.')}</p>
-    <div class="sheet form">
-    ${select('lang', 'Language', [['en', 'English'], ['tl', 'Taglish']])}
-    ${select('theme', t('Theme', 'Tema'), [['auto', t('Follow device', 'Sundan ang device')], ['light', 'Light'], ['dark', 'Dark']])}
-    ${select('text', t('Text size', 'Laki ng text'), [['normal', 'Normal'], ['large', t('Large', 'Malaki')]])}
-    ${quizOptions()}
+    <div class="settings">
+    ${group(t('Personal and display', 'Itsura'), [
+      setting(t('Your name', 'Pangalan mo'), t('The mascot will greet you by name.', 'Babatiin ka ng mascot.'), `<input type="text" id="name" maxlength="20" value="${esc(S.name)}" placeholder="${t('Type your name', 'I-type ang pangalan')}" aria-label="Name">`),
+      setting('Language', t('Buttons and explanations', 'Buttons at paliwanag'), choices('lang', [['en', 'English'], ['tl', 'Taglish']])),
+      setting(t('Theme', 'Tema'), t('Auto follows your device.', 'Sumusunod sa device ang Auto.'), choices('theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])),
+      setting(t('Color', 'Kulay'), t('Buttons and highlights', 'Buttons at highlights'), swatches()),
+      setting(t('Text size', 'Laki ng text'), '', choices('text', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]))
+    ])}
+    ${group('Quiz', [
+      setting(t('Number of items', 'Ilang items'), t('Per quiz', 'Bawat quiz'), choices('size', [['10', '10'], ['20', '20'], ['50', '50'], ['all', t('All', 'Lahat')]])),
+      setting('Timer', t('Submits automatically at zero', 'Kusang magsu-submit pag ubos'), choices('timed', [['no', 'Off'], ['yes', 'On']])),
+      setting(t('Time per item', 'Oras bawat item'), t('Used when the timer is on', 'Gamit kapag naka-on ang timer'), choices('secs', [['45', '45s'], ['67', '67s'], ['90', '90s']])),
+      setting(t('Target score', 'Target score'), t('Your personal goal', 'Sarili mong goal'), choices('target', [['75', '75%'], ['80', '80%'], ['85', '85%'], ['90', '90%']])),
+      setting(t('Explanations', 'Paliwanag'), t('Shown with your results', 'Kasama ng results'), choices('explain', onOff()))
+    ])}
+    ${group(t('Mascot and voice', 'Mascot at boses'), [
+      setting(t('Moving messages', 'Gumagalaw na mensahe'), t('Typing and changing text', 'Nagta-type at nagpapalit'), choices('motion', onOff())),
+      ...(canSpeak ? [
+        setting(t('Voice', 'Boses'), t('Reads the messages aloud', 'Binabasa ang mensahe'), choices('voice', onOff())),
+        setting(t('Voice pitch', 'Taas ng boses'), t('Higher sounds girlier', 'Mas mataas, mas girly'), slider('pitch', 0.8, 2)),
+        setting(t('Voice speed', 'Bilis ng boses'), '', slider('rate', 0.7, 1.5)),
+        setting(t('Try it', 'Subukan'), t('Hear the current settings', 'Pakinggan ang settings'), `<button class="primary" data-a="test">${t('Test voice', 'I-test ang boses')}</button>`)
+      ] : [])
+    ])}
     <div class="row"><button data-a="reset">${t('Restore defaults', 'Ibalik sa default')}</button></div></div>${foot()}`;
 }
 
@@ -200,8 +231,8 @@ function results() {
   const shown = set.map((_, i) => i).filter(i => S.filter === 'all' || !right(i));
   const tab = (v, label) => `<button data-a="filter" data-v="${v}" class="${S.filter === v ? 'primary' : ''}">${label}</button>`;
   return `${nav()}<p class="soft">${quizTitle()} · ${t('finished in', 'natapos sa')} ${clock(S.took)}</p>
-    <div class="score ${pct >= 80 ? 'pass' : 'fail'}">${score}/${set.length}</div>
-    <h2>${pct.toFixed(1)}% · ${pct >= 80 ? t('You reached the 80% target. Great job!', 'Pasado sa 80% target. Galing!') : t('Below the 80% target. Review and try again.', 'Kulang pa sa 80% target. Review ulit, kaya yan.')}</h2>
+    <div class="score ${pct >= +S.target ? 'pass' : 'fail'}">${score}/${set.length}</div>
+    <h2>${pct.toFixed(1)}% · ${pct >= +S.target ? t(`You reached your ${S.target}% target. Great job!`, `Pasado sa ${S.target}% target mo. Galing!`) : t(`Below your ${S.target}% target. Review and try again.`, `Kulang pa sa ${S.target}% target mo. Review ulit, kaya yan.`)}</h2>
     <div class="sheet">${Object.entries(by).map(([k, [r, n]]) => `<div class="stat"><span>${catName(k)}</span><b>${r}/${n}</b><div class="bar"><i style="width:${r / n * 100}%"></i></div></div>`).join('')}</div>
     <div class="row actions"><button class="primary" data-a="home">${t('Back to categories', 'Bumalik sa categories')}</button>${score < set.length ? `<button data-a="retry">${t('Retake missed items', 'Ulitin ang mga mali')}</button>` : ''}</div>
     <h2>${t('Answers', 'Mga sagot')}</h2><div class="row">${tab('all', t('All', 'Lahat'))}${tab('wrong', t('Wrong and blank only', 'Mali at blangko lang'))}</div>
@@ -209,30 +240,46 @@ function results() {
       const q = set[i], d = item(q.r);
       return `<article class="sheet rev ${right(i) ? 'ok' : ''}">${d[6] ? `<p class="passage">${esc(d[6])}</p>` : ''}<p><b>${i + 1}. ${esc(d[0])}</b></p>
         <p class="${right(i) ? 'pass' : 'fail'}">${right(i) ? '✓ ' + t('Correct', 'Tama') : '✗ ' + (i in ans ? t('Wrong', 'Mali') : t('No answer', 'Walang sagot'))}${i in ans ? ' · ' + t('Your answer: ', 'Sagot mo: ') + esc(d[ans[i] + 1]) : ''}</p>
-        ${right(i) ? '' : `<p class="pass"><b>${t('Correct answer', 'Tamang sagot')}: ${esc(d[1])}</b></p>`}<p class="soft">${esc(explain(q.r))}</p></article>`;
+        ${right(i) ? '' : `<p class="pass"><b>${t('Correct answer', 'Tamang sagot')}: ${esc(d[1])}</b></p>`}${S.explain === 'on' ? `<p class="soft">${esc(explain(q.r))}</p>` : ''}</article>`;
     }).join('') || `<p class="sheet">${t('No mistakes. Perfect!', 'Walang mali. Perfect!')}</p>`}`;
 }
 
 // ===== Talking mascot =====
-function speak(line) {
-  if (!canSpeak || S.voice !== 'on') return;
-  speechSynthesis.cancel();
-  const voice = new SpeechSynthesisUtterance(line);
-  voice.lang = S.lang === 'tl' ? 'fil-PH' : 'en-US';
-  speechSynthesis.speak(voice);
+// Browsers don't label voices as female or male, so we match known female voice names
+const FEMALE = /female|blessica|rosa|samantha|zira|jenny|aria|ana\b|sonia|libby|karen|victoria|moira|tessa|hazel|susan|google us english|google filipino/i;
+if (canSpeak) speechSynthesis.getVoices(); // some browsers load the list only after the first request
+
+function pickVoice(lang) {
+  const voices = speechSynthesis.getVoices();
+  const female = prefix => voices.find(v => v.lang.toLowerCase().startsWith(prefix) && FEMALE.test(v.name));
+  return (lang === 'tl' && (female('fil') || female('tl'))) || female('en') || null;
 }
+
+function speak(line, test) {
+  if (!canSpeak || (S.voice !== 'on' && !test)) return;
+  speechSynthesis.cancel();
+  const speech = new SpeechSynthesisUtterance(line);
+  const voice = pickVoice(S.lang);
+  if (voice) speech.voice = voice;
+  speech.lang = voice ? voice.lang : S.lang === 'tl' ? 'fil-PH' : 'en-US';
+  speech.pitch = +S.pitch; // higher = girlier (0 to 2)
+  speech.rate = +S.rate;
+  speechSynthesis.speak(speech);
+}
+
 // Types the message letter by letter, pauses, then moves to the next one
 setInterval(() => {
   const bubble = document.getElementById('say');
   if (!bubble) return;
-  const line = t(...CHEERS[cheer]);
+  const line = message();
   if (typed === 0) speak(line);
-  typed = calm.matches ? Math.max(typed + 1, line.length) : typed + 1;
+  const still = calm.matches || S.motion === 'off';
+  typed = still ? Math.max(typed + 1, line.length) : typed + 1;
   bubble.textContent = line.slice(0, typed);
-  const talking = !calm.matches && typed < line.length;
+  const talking = !still && typed < line.length;
   const speaking = canSpeak && S.voice === 'on' && speechSynthesis.speaking;
   document.querySelector('.student').classList.toggle('talking', talking || speaking);
-  if (typed > line.length + 70 && !speaking) {
+  if (S.motion === 'on' && typed > line.length + 70 && !speaking) {
     cheer = (cheer + 1) % CHEERS.length;
     typed = 0;
   }
@@ -253,7 +300,7 @@ function go() {
 app.addEventListener('click', e => {
   const button = e.target.closest('[data-a]');
   if (!button) return;
-  const { a, v } = button.dataset;
+  const { a, k, v } = button.dataset;
   if (a === 'mix') return start('mix');
   if (a === 'cat') return start(v);
   if (a === 'retry') return start('retry', shuffle(S.set.filter((_, i) => S.ans[i] !== 0).map(q => q.r)));
@@ -264,6 +311,11 @@ app.addEventListener('click', e => {
     S.ask = false;
     return go();
   }
+  if (a === 'set') {
+    S[k] = v;
+    if (k === 'voice' && v === 'off' && canSpeak) speechSynthesis.cancel();
+  }
+  if (a === 'test') return speak(message(), true);
   if (a === 'reset') S = { ...DEFAULTS, view: 'settings' };
   if (a === 'voice') {
     S.voice = S.voice === 'on' ? 'off' : 'on';
@@ -279,10 +331,11 @@ app.addEventListener('click', e => {
   render();
 });
 app.addEventListener('change', e => {
-  if (e.target.tagName !== 'SELECT') return;
-  S[e.target.id] = e.target.value;
+  if (!['SELECT', 'INPUT'].includes(e.target.tagName)) return;
+  S[e.target.id] = e.target.value.trim();
   save();
-  render();
+  if (e.target.id === 'pitch' || e.target.id === 'rate') e.target.nextElementSibling.textContent = (+e.target.value).toFixed(2);
+  else if (e.target.id !== 'name') render();
 });
 addEventListener('keydown', e => {
   if (S.view !== 'quiz' || e.ctrlKey || e.metaKey || e.altKey) return;
