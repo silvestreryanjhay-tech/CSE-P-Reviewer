@@ -85,3 +85,49 @@ input[type=range]{width:180px;accent-color:var(--blue)}
 :root[data-accent="green"]{--blue:#17714a}:root[data-accent="purple"]{--blue:#6b3fc4}:root[data-accent="pink"]{--blue:#b8326b}
 @media (prefers-color-scheme:dark){:root[data-accent="green"]:not([data-theme="light"]){--blue:#5fd39a}:root[data-accent="purple"]:not([data-theme="light"]){--blue:#c0a2ff}:root[data-accent="pink"]:not([data-theme="light"]){--blue:#ff9cc4}}
 :root[data-accent="green"][data-theme="dark"]{--blue:#5fd39a}:root[data-accent="purple"][data-theme="dark"]{--blue:#c0a2ff}:root[data-accent="pink"][data-theme="dark"]{--blue:#ff9cc4}
+/* batches and reviewer */
+.batches{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.card .batch{padding:8px 4px;line-height:1.25}.batch small{display:block;color:var(--soft);font-size:.8rem}
+.batch.done{border-color:var(--good)}.batch.done small{color:var(--good);font-weight:700}
+.reading{max-width:760px;margin-top:24px}.reading>h3{margin-top:28px}
+.example{border-left:4px solid var(--blue);padding-left:12px}
+/* menu */
+nav button[aria-current="page"]{border-color:var(--blue);color:var(--blue);font-weight:700}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+/* phone layout */
+@media (max-width:640px){
+  main{padding:env(safe-area-inset-top) 14px calc(96px + env(safe-area-inset-bottom))}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0;background:var(--sheet);border-top:1px solid var(--line);border-bottom:0;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+  nav .brand{display:none}
+  nav button{min-width:0;padding:10px 0;font-size:.74rem;line-height:1.2;border-color:transparent}
+  nav+*{margin-top:18px}
+  h1,.hero h1{font-size:2.1rem}
+  .hero{gap:20px;padding-bottom:16px;text-align:center}
+  .count{justify-content:center;text-align:left}
+  .lead{margin-inline:auto}
+  .hero .row{display:grid;grid-template-columns:1fr}
+  .student{max-width:250px}
+  .sheet{padding:16px}.group{padding:6px 16px}
+  .grid{grid-template-columns:1fr}
+  .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:4px 14px 8px;scrollbar-width:none}
+  .chips button{flex:none}
+  .opt{min-height:56px}
+  .actions:has([data-a=ask]){position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--paper);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin:8px 0}
+  .actions:has([data-a=ask]) button{padding:12px 0;font-size:.85rem;margin:0}
+  .setting .seg{width:100%}.seg button{flex:1;min-width:0;padding:10px 4px}
+  .setting input[type=text],.setting .slider{width:100%}.slider input[type=range]{flex:1;width:auto}
+  .mock button{width:100%}
+}
+/* phone front page: mascot first, everything compact */
+@media (max-width:640px){
+  .hero{gap:14px;padding-top:0}
+  .mascot{order:-1}
+  .student{max-width:150px;margin-top:6px}
+  .bubble{min-height:64px;font-size:1rem}
+  .mascot>button{margin-top:6px;padding:6px 14px;font-size:.85rem}
+  .count{margin-bottom:10px}.count b{font-size:2rem}
+  .lead{font-size:1rem;margin-bottom:16px}
+  .hero .row{grid-template-columns:1fr 1fr}
+  .hero .row .primary{grid-column:1/-1}
+  .hero .row button{padding:12px 8px}
+}
