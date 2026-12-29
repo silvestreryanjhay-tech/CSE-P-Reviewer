@@ -3,7 +3,7 @@ const app = document.getElementById('app');
 const root = document.documentElement;
 const hostTheme = root.getAttribute('data-theme');
 const KEY = 'csepro2027';
-const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', voice: 'off', size: '20', timed: 'no',
+const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', voice: 'off', size: '50', timed: 'no',
   name: '', accent: 'blue', motion: 'on', pitch: '1.45', rate: '1.05', secs: '67', target: '80', explain: 'on', passed: {}, topic: 'num' };
 let S = { ...DEFAULTS };
 
@@ -16,6 +16,9 @@ const CATEGORY = {
   read:  { icon: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/>',   en: ['Reading and Paragraph Organization', 'Main idea, inference, sentence order'], tl: ['Reading at Paragraph Organization', 'Main idea, inference, ayos ng pangungusap'] },
   gen:   { icon: '<path d="M3 9l9-5 9 5zM6 10v7M10 10v7M14 10v7M18 10v7M3 20h18"/>',  en: ['General Information', 'Constitution, RA 6713, rights, environment'], tl: ['General Information', 'Konstitusyon, RA 6713, karapatan, kalikasan'] }
 };
+
+// Mock exam lengths offered in Settings (50 is the minimum)
+const MOCK_SIZES = ['50', '100', '170', 'all'];
 
 // ===== Helpers =====
 const svg = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
@@ -51,6 +54,7 @@ const quizTitle = () =>
 // ===== Storage and settings =====
 function load() {
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY)) }; } catch (e) {}
+  if (!MOCK_SIZES.includes(S.size)) S.size = '50'; // older saves may hold 10 or 20
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
@@ -131,9 +135,6 @@ const nav = () => `<nav><span class="brand">${svg('<circle cx="12" cy="12" r="10
 const foot = () => `<footer>${t('Unofficial practice reviewer. Not affiliated with the Civil Service Commission.', 'Unofficial practice reviewer ito at hindi galing sa Civil Service Commission.')}</footer>`;
 const select = (key, label, options) => `<div class="field"><label for="${key}">${label}</label>
   <select id="${key}">${options.map(([v, text]) => `<option value="${v}"${S[key] === v ? ' selected' : ''}>${text}</option>`).join('')}</select></div>`;
-const quizOptions = () =>
-  select('size', t('Number of items', 'Ilang items'), [['10', '10'], ['20', '20'], ['50', '50'], ['all', t('All', 'Lahat')]]) +
-  select('timed', 'Timer', [['no', t('Off', 'Wala')], ['yes', t(`On (${S.secs} sec per item)`, `Meron (${S.secs} sec/item)`)]]);
 
 // ===== Pages =====
 // ===== Front page =====
@@ -250,7 +251,7 @@ function settings() {
       setting(t('Text size', 'Laki ng text'), '', choices('text', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']]))
     ])}
     ${group('Quiz', [
-      setting(t('Number of items', 'Ilang items'), t('For the mock exam', 'Para sa mock exam'), choices('size', [['10', '10'], ['20', '20'], ['50', '50'], ['all', t('All', 'Lahat')]])),
+      setting(t('Number of items', 'Ilang items'), t('For the mock exam', 'Para sa mock exam'), choices('size', MOCK_SIZES.map(n => [n, n === 'all' ? t('All', 'Lahat') : n]))),
       setting('Timer', t('Submits automatically at zero', 'Kusang magsu-submit pag ubos'), choices('timed', [['no', 'Off'], ['yes', 'On']])),
       setting(t('Time per item', 'Oras bawat item'), t('Used when the timer is on', 'Gamit kapag naka-on ang timer'), choices('secs', [['45', '45s'], ['67', '67s'], ['90', '90s']])),
       setting(t('Target score', 'Target score'), t('Your personal goal', 'Sarili mong goal'), choices('target', [['75', '75%'], ['80', '80%'], ['85', '85%'], ['90', '90%']])),
