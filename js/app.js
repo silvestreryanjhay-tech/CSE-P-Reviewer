@@ -4,7 +4,7 @@ const root = document.documentElement;
 const hostTheme = root.getAttribute('data-theme');
 const KEY = 'csepro2027';
 const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', voice: 'off', size: '50', timed: 'no',
-  name: '', accent: 'blue', motion: 'on', pitch: '1.45', rate: '1.05', secs: '67', target: '80', explain: 'on', passed: {}, topic: 'num' };
+  name: '', accent: 'blue', motion: 'on', pitch: '1.45', rate: '1.05', secs: '67', target: '80', explain: 'on', passed: {}, topic: '', readtab: 'lessons' };
 let S = { ...DEFAULTS };
 
 const CATEGORY = {
@@ -213,20 +213,35 @@ function home() {
       <button class="primary" data-a="mix">${t('Start mock exam', 'Simulan ang mock exam')}</button></div>${foot()}`;
 }
 
-// Read-only reviewer: study notes plus every question with its answer
+// Read-only reviewer. Step 1: pick a category. Step 2: read it.
 function study() {
-  const k = C[S.topic] ? S.topic : 'num', tl = S.lang === 'tl';
+  return C[S.topic] ? lessonPage(S.topic) : topicList();
+}
+function topicList() {
+  return `${nav()}<h2>Reviewer</h2><p class="soft">${t('Choose a category to read. No score, no timer.', 'Pumili ng category na babasahin. Walang score, walang timer.')}</p>
+    <div class="topics">${Object.keys(C).map(k => `<button class="topic" data-a="topic" data-v="${k}">
+      <span class="icon">${svg(CATEGORY[k].icon)}</span>
+      <span class="name"><b>${catName(k)}</b><small>${CATEGORY[k][S.lang][1]}</small></span>
+      <span class="arrow">${svg('<path d="M9 5l7 7-7 7"/>')}</span></button>`).join('')}</div>${foot()}`;
+}
+function lessonPage(k) {
+  const tl = S.lang === 'tl';
   // only unlocked batches, so locked questions stay new
-  const open = C[k].q.slice(0, C[k].batches.slice(0, passed(k) + 1).reduce((a, b) => a + b, 0));
-  return `${nav()}<h2>Reviewer</h2><p class="soft">${t('Just read. No score, no timer.', 'Basa lang. Walang score, walang timer.')}</p>
-    <div class="row chips">${Object.keys(C).map(key => `<button data-a="topic" data-v="${key}" class="${key === k ? 'primary' : ''}">${catName(key)}</button>`).join('')}</div>
-    <div class="reading">
-    <h3>${t('Lessons', 'Mga aralin')}</h3>
-    ${LESSONS[k].map(l => `<article class="sheet"><h3>${l[tl ? 1 : 0]}</h3><p>${l[tl ? 3 : 2]}</p>${l[4] ? `<p class="example">${t('Example', 'Halimbawa')}: ${esc(l[4])}</p>` : ''}</article>`).join('')}
-    <h3>${t('Questions with answers', 'Mga tanong na may sagot')} (${open.length})</h3>
-    ${open.map((d, i) => `<article class="sheet">${d[6] ? `<p class="passage">${esc(d[6])}</p>` : ''}<p class="q"><b>${i + 1}. ${esc(d[0])}</b></p>
-      <p class="pass"><b>${t('Answer', 'Sagot')}: ${esc(d[1])}</b></p><p class="soft">${esc(explain([k, i]))}</p></article>`).join('')}
-    </div>${foot()}`;
+  const unlocked = C[k].q.slice(0, C[k].batches.slice(0, passed(k) + 1).reduce((a, b) => a + b, 0));
+  const tab = (v, label) => `<button data-a="readtab" data-v="${v}" aria-pressed="${S.readtab === v}">${label}</button>`;
+  const lessons = () => LESSONS[k].map((l, i) => `<article class="sheet lesson"><span class="no">${i + 1}</span><div>
+    <h3>${l[tl ? 1 : 0]}</h3><p>${l[tl ? 3 : 2]}</p>
+    ${l[4] ? `<p class="example"><b>${t('Example', 'Halimbawa')}</b><br>${esc(l[4])}</p>` : ''}</div></article>`).join('');
+  const answers = () => unlocked.map((d, i) => `<article class="sheet qa">${d[6] ? `<p class="passage">${esc(d[6])}</p>` : ''}
+    <p class="question"><b>${i + 1}. ${esc(d[0])}</b></p>
+    <p class="answer"><small>${t('Answer', 'Sagot')}</small>${esc(d[1])}</p>
+    <p class="soft">${esc(explain([k, i]))}</p></article>`).join('');
+  return `${nav()}<div class="reading">
+    <button data-a="study">← ${t('All categories', 'Lahat ng category')}</button>
+    <header><span class="icon">${svg(CATEGORY[k].icon)}</span><h2>${catName(k)}</h2></header>
+    <div class="seg tabs">${tab('lessons', t('Lessons', 'Mga aralin'))}${tab('answers', `${t('Questions and answers', 'Tanong at sagot')} (${unlocked.length})`)}</div>
+    ${S.readtab === 'answers' ? answers() : lessons()}
+  </div>${foot()}`;
 }
 
 // One settings row: title, short note, and the control
@@ -369,9 +384,6 @@ const PAGES = { front, home, study, settings, quiz, results };
 function render() {
   applySettings();
   app.innerHTML = (PAGES[S.view] || front)();
-  // keep the selected category visible in the swipeable row on phones
-  const chip = app.querySelector('.chips .primary');
-  if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - chip.parentElement.offsetLeft;
 }
 function go() {
   if (canSpeak) speechSynthesis.cancel();
@@ -385,10 +397,12 @@ app.addEventListener('click', e => {
   const { a, k, v } = button.dataset;
   if (a === 'mix') return start('mix');
   if (a === 'batch') return startBatch(v, +k);
-  if (a === 'topic') { S.topic = v; return go(); }
+  if (a === 'topic') { S.topic = v; S.readtab = 'lessons'; return go(); }
+  if (a === 'readtab') S.readtab = v;
   if (a === 'retry') return start('retry', shuffle(S.set.filter((_, i) => S.ans[i] !== 0).map(q => q.r)));
   if (a === 'submit') return submit();
-  if (a === 'front' || a === 'home' || a === 'study' || a === 'settings') { S.view = a; return go(); }
+  if (a === 'study') { S.topic = ''; S.view = a; return go(); }
+  if (a === 'front' || a === 'home' || a === 'settings') { S.view = a; return go(); }
   if (a === 'prev' || a === 'next' || a === 'jump') {
     S.at = a === 'jump' ? +v : S.at + (a === 'next' ? 1 : -1);
     S.ask = false;
