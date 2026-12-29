@@ -127,9 +127,23 @@ nav button.primary{background:var(--blue);color:var(--on);margin-left:8px}
 .rev .why{padding-top:10px;border-top:1px solid var(--line)}
 
 /* ----- Reviewer ----- */
-.reading{max-width:760px;margin-top:28px}
-.reading>h3{margin-top:32px;font-size:1.5rem}
-.example{border-left:4px solid var(--pencil);padding-left:14px}
+.topics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.topic{display:flex;gap:16px;align-items:center;padding:18px;border-radius:16px;text-align:left;box-shadow:var(--shadow)}
+.topic .name{flex:1;min-width:0;line-height:1.35}
+.topic b{display:block;font:600 1.1rem var(--head)}
+.topic small{display:block;color:var(--soft);font-weight:400}
+.arrow svg{display:block;width:20px;height:20px;color:var(--blue)}
+.reading{max-width:720px;margin:auto}
+.reading header{display:flex;gap:14px;align-items:center;margin:22px 0 16px}
+.reading header h2{margin:0}
+.tabs{margin-bottom:4px}.tabs button{flex:1}
+.lesson{display:flex;gap:16px}
+.lesson .no{flex:none;width:30px;height:30px;border-radius:50%;background:var(--blue);color:var(--on);display:grid;place-items:center;font-weight:700;font-size:.9rem}
+.lesson h3{margin:2px 0 8px}.lesson p{margin:0}
+.lesson .example{margin-top:14px;padding:10px 14px;border-radius:10px;background:var(--paper);border-left:4px solid var(--pencil)}
+.qa p{margin:0 0 10px;white-space:pre-line}.qa p:last-child{margin:0}
+.qa .answer{padding:10px 14px;border-radius:10px;border:1.5px solid var(--good);background:color-mix(in srgb,var(--good) 9%,transparent);font-weight:700}
+.answer small{display:block;color:var(--good)}
 
 /* ----- Settings ----- */
 .settings{display:flex;flex-direction:column;gap:16px}
@@ -167,8 +181,7 @@ input[type=range]{width:180px;accent-color:var(--blue)}
   .hero h1{font-size:2.2rem}
   .sheet{padding:16px}.group{padding:6px 16px}
   .grid{grid-template-columns:1fr}
-  .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:4px 14px 8px;scrollbar-width:none}
-  .chips button{flex:none}
+  .topics{grid-template-columns:1fr}.topic{padding:14px;gap:12px}
   .actions:has([data-a=ask]){position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--paper);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin:8px 0}
   .actions:has([data-a=ask]) button{padding:12px 0;font-size:.85rem;margin:0}
   .setting .seg{width:100%}.seg button{flex:1;min-width:0;padding:10px 4px}
