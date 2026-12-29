@@ -91,7 +91,26 @@ function startBatch(key, batch) {
   const list = Array.from({ length: C[key].batches[batch] }, (_, i) => [key, from + i]);
   start(key, shuffle(list), batch);
 }
+// Records the answer, shows it shaded for a moment, then moves on by itself
+let nextTimer;
+function pick(choice) {
+  clearTimeout(nextTimer);
+  S.ans[S.at] = choice;
+  S.ask = false;
+  save();
+  render();
+  const answered = S.at;
+  nextTimer = setTimeout(() => {
+    if (S.view !== 'quiz' || S.at !== answered) return;
+    if (S.at < S.set.length - 1) { S.at++; return go(); }
+    S.ask = true; // last item: ask to submit
+    render();
+    app.querySelector('[role=alert]').scrollIntoView({ block: 'center' });
+  }, 450);
+}
 function submit() {
+  clearTimeout(nextTimer);
+  S.details = false;
   // reaching the target on the newest batch unlocks the next one
   const score = S.set.filter((_, i) => S.ans[i] === 0).length;
   if (S.batch !== null && score / S.set.length * 100 >= +S.target && S.batch === passed(S.quiz)) {
@@ -250,7 +269,7 @@ function settings() {
 }
 
 function quiz() {
-  const { set, at, ans, flag } = S;
+  const { set, at, ans } = S;
   const q = set[at], d = item(q.r), done = Object.keys(ans).length;
   const left = S.end ? clock(Math.max(0, Math.ceil((S.end - Date.now()) / 1000))) : t('No timer', 'Walang timer');
   return `<div class="row top"><button data-a="home">${t('Exit', 'Umalis')}</button><b>${at + 1} / ${set.length}</b><b id="time">${left}</b>
@@ -258,12 +277,10 @@ function quiz() {
     <section class="sheet"><p class="soft">${catName(q.r[0])}</p>${d[6] ? `<p class="passage">${esc(d[6])}</p>` : ''}<p class="q">${esc(d[0])}</p>
     ${q.o.map((o, i) => `<button class="opt" data-a="pick" data-v="${o}" aria-pressed="${ans[at] === o}"><span class="dot">${'ABCD'[i]}</span><span>${esc(d[o + 1])}</span></button>`).join('')}</section>
     <div class="row actions"><button data-a="prev"${at ? '' : ' disabled'}>${t('Previous', 'Previous')}</button>
-      <button data-a="flag">${flag[at] ? t('Remove flag', 'Alisin ang flag') : t('Flag', 'I-flag')}</button>
       <button data-a="next"${at < set.length - 1 ? '' : ' disabled'}>Next</button>
       <button class="primary push" data-a="ask">${t('Submit', 'I-submit')}</button></div>
     ${S.ask ? `<div class="sheet" role="alert"><p><b>${t('Submit now?', 'I-submit na?')}</b> ${set.length - done} ${t('items are unanswered.', 'pa ang walang sagot.')}</p>
-      <div class="row"><button class="primary" data-a="submit">${t('Yes, check my answers', 'Oo, i-check na')}</button><button data-a="cancel">${t('Keep answering', 'Balik muna')}</button></div></div>` : ''}
-    <div class="sheet"><b>Answer sheet</b><div class="nums">${set.map((_, i) => `<button data-a="jump" data-v="${i}" class="${i in ans ? 'done' : ''} ${flag[i] ? 'flag' : ''} ${i === at ? 'now' : ''}" aria-label="Item ${i + 1}">${i + 1}</button>`).join('')}</div></div>`;
+      <div class="row"><button class="primary" data-a="submit">${t('Yes, check my answers', 'Oo, i-check na')}</button><button data-a="cancel">${t('Keep answering', 'Balik muna')}</button></div></div>` : ''}`;
 }
 
 function results() {
@@ -285,13 +302,24 @@ function results() {
     ${S.unlocked !== null && S.unlocked !== undefined ? `<div class="sheet mock" role="status"><b>${t(`Batch ${S.unlocked + 1} is now unlocked!`, `Na-unlock mo na ang Batch ${S.unlocked + 1}!`)}</b>
       <button class="primary" data-a="batch" data-v="${S.quiz}" data-k="${S.unlocked}">${t('Start it', 'Simulan')}</button></div>` : ''}
     <div class="row actions"><button class="primary" data-a="home">${t('Back to quiz', 'Bumalik sa quiz')}</button>${score < set.length ? `<button data-a="retry">${t('Retake missed items', 'Ulitin ang mga mali')}</button>` : ''}</div>
-    <h2>${t('Answers', 'Mga sagot')}</h2><div class="row">${tab('all', t('All', 'Lahat'))}${tab('wrong', t('Wrong and blank only', 'Mali at blangko lang'))}</div>
-    ${shown.map(i => {
-      const q = set[i], d = item(q.r);
-      return `<article class="sheet rev ${right(i) ? 'ok' : ''}">${d[6] ? `<p class="passage">${esc(d[6])}</p>` : ''}<p><b>${i + 1}. ${esc(d[0])}</b></p>
-        <p class="${right(i) ? 'pass' : 'fail'}">${right(i) ? '✓ ' + t('Correct', 'Tama') : '✗ ' + (i in ans ? t('Wrong', 'Mali') : t('No answer', 'Walang sagot'))}${i in ans ? ' · ' + t('Your answer: ', 'Sagot mo: ') + esc(d[ans[i] + 1]) : ''}</p>
-        ${right(i) ? '' : `<p class="pass"><b>${t('Correct answer', 'Tamang sagot')}: ${esc(d[1])}</b></p>`}${S.explain === 'on' ? `<p class="soft">${esc(explain(q.r))}</p>` : ''}</article>`;
-    }).join('') || `<p class="sheet">${t('No mistakes. Perfect!', 'Walang mali. Perfect!')}</p>`}`;
+    <button class="primary details" data-a="details" aria-expanded="${!!S.details}">${S.details ? t('Hide answer details', 'Itago ang detalye') : t('View answers and details', 'Tingnan ang mga sagot at detalye')}</button>
+    ${S.details ? `<div class="row">${tab('all', t('All', 'Lahat'))}${tab('wrong', t('Wrong and blank only', 'Mali at blangko lang'))}</div>
+    ${shown.map(i => answerCard(i)).join('') || `<p class="sheet">${t('No mistakes. Perfect!', 'Walang mali. Perfect!')}</p>`}` : ''}`;
+}
+
+// One reviewed question: every choice, what you picked, the correct one, and why
+function answerCard(i) {
+  const q = S.set[i], d = item(q.r), mine = S.ans[i], ok = mine === 0;
+  const choices = q.o.map((o, n) => {
+    const tags = [o === 0 ? t('Correct answer', 'Tamang sagot') : '', o === mine ? t('Your answer', 'Sagot mo') : ''].filter(Boolean).join(' · ');
+    const state = o === 0 ? 'right' : o === mine ? 'wrong' : '';
+    return `<li class="${state}"><span class="dot">${'ABCD'[n]}</span><span>${esc(d[o + 1])}${tags ? `<small>${tags}</small>` : ''}</span></li>`;
+  }).join('');
+  return `<article class="sheet rev ${ok ? 'ok' : ''}">
+    <p class="${ok ? 'pass' : 'fail'}"><b>${ok ? '✓ ' + t('Correct', 'Tama') : '✗ ' + (i in S.ans ? t('Wrong', 'Mali') : t('No answer', 'Walang sagot'))}</b></p>
+    ${d[6] ? `<p class="passage">${esc(d[6])}</p>` : ''}<p><b>${i + 1}. ${esc(d[0])}</b></p>
+    <ul class="choices">${choices}</ul>
+    ${S.explain === 'on' ? `<p class="why"><b>${t('Explanation', 'Paliwanag')}:</b> ${esc(explain(q.r))}</p>` : ''}</article>`;
 }
 
 // ===== Talking mascot =====
@@ -376,8 +404,8 @@ app.addEventListener('click', e => {
     if (S.voice === 'off') speechSynthesis.cancel();
     typed = 0; // say the current message again from the start
   }
-  if (a === 'pick') S.ans[S.at] = +v;
-  if (a === 'flag') S.flag[S.at] = !S.flag[S.at];
+  if (a === 'pick') return pick(+v);
+  if (a === 'details') S.details = !S.details;
   if (a === 'filter') S.filter = v;
   if (a === 'ask') S.ask = true;
   if (a === 'cancel') S.ask = false;
@@ -395,7 +423,7 @@ app.addEventListener('change', e => {
 addEventListener('keydown', e => {
   if (S.view !== 'quiz' || e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase(), i = 'abcd'.indexOf(key);
-  if (key.length === 1 && i >= 0) { S.ans[S.at] = S.set[S.at].o[i]; save(); render(); }
+  if (key.length === 1 && i >= 0) pick(S.set[S.at].o[i]);
   else if (key === 'arrowright' && S.at < S.set.length - 1) { S.at++; go(); }
   else if (key === 'arrowleft' && S.at) { S.at--; go(); }
 });
