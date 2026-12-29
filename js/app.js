@@ -8,16 +8,17 @@ const DEFAULTS = { view: 'front', lang: 'en', theme: 'auto', text: 'normal', voi
 let S = { ...DEFAULTS };
 
 const CATEGORY = {
-  num:   { icon: '123', en: ['Numerical Ability', 'Fractions, percent, ratio, word problems'], tl: ['Numerical Ability', 'Fractions, percent, ratio, word problems'] },
-  gram:  { icon: 'Aa',  en: ['English Grammar', 'Agreement, tenses, pronouns, correct usage'], tl: ['English Grammar', 'Agreement, tenses, pronouns, tamang gamit'] },
-  vocab: { icon: 'ABC', en: ['Vocabulary', 'Synonyms, antonyms, idioms'], tl: ['Vocabulary', 'Synonyms, antonyms, idioms'] },
-  fil:   { icon: 'Fil', en: ['Filipino Language', 'Usage, synonyms, idioms (questions in Filipino)'], tl: ['Wika at Balarila (Filipino)', 'Gamit ng salita, kasingkahulugan, sawikain'] },
-  ana:   { icon: '?!',  en: ['Analytical Ability', 'Analogy, number series, logic'], tl: ['Analytical Ability', 'Analogy, number series, logic'] },
-  read:  { icon: '¶',   en: ['Reading and Paragraph Organization', 'Main idea, inference, sentence order'], tl: ['Reading at Paragraph Organization', 'Main idea, inference, ayos ng pangungusap'] },
-  gen:   { icon: 'PH',  en: ['General Information', 'Constitution, RA 6713, rights, environment'], tl: ['General Information', 'Konstitusyon, RA 6713, karapatan, kalikasan'] }
+  num:   { icon: '<path d="M9 4 7 20M17 4l-2 16M4 9h17M3 15h17"/>', en: ['Numerical Ability', 'Fractions, percent, ratio, word problems'], tl: ['Numerical Ability', 'Fractions, percent, ratio, word problems'] },
+  gram:  { icon: '<path d="M4 20l6-15 6 15M6 15h8M17 8h4M19 6v4"/>',  en: ['English Grammar', 'Agreement, tenses, pronouns, correct usage'], tl: ['English Grammar', 'Agreement, tenses, pronouns, tamang gamit'] },
+  vocab: { icon: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>', en: ['Vocabulary', 'Synonyms, antonyms, idioms'], tl: ['Vocabulary', 'Synonyms, antonyms, idioms'] },
+  fil:   { icon: '<path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/>', en: ['Filipino Language', 'Usage, synonyms, idioms (questions in Filipino)'], tl: ['Wika at Balarila (Filipino)', 'Gamit ng salita, kasingkahulugan, sawikain'] },
+  ana:   { icon: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 11c.8.7.5 1.500.5 1.500h6s-.3-.8.5-1.500A6 6 0 0 0 12 3z"/>',  en: ['Analytical Ability', 'Analogy, number series, logic'], tl: ['Analytical Ability', 'Analogy, number series, logic'] },
+  read:  { icon: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/>',   en: ['Reading and Paragraph Organization', 'Main idea, inference, sentence order'], tl: ['Reading at Paragraph Organization', 'Main idea, inference, ayos ng pangungusap'] },
+  gen:   { icon: '<path d="M3 9l9-5 9 5zM6 10v7M10 10v7M14 10v7M18 10v7M3 20h18"/>',  en: ['General Information', 'Constitution, RA 6713, rights, environment'], tl: ['General Information', 'Konstitusyon, RA 6713, karapatan, kalikasan'] }
 };
 
 // ===== Helpers =====
+const svg = paths => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const t = (en, tl) => (S.lang === 'tl' ? tl : en);
 const catName = k => CATEGORY[k][S.lang][0];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -105,7 +106,7 @@ function submit() {
 
 // ===== Shared pieces =====
 const navButton = (view, label) => `<button data-a="${view}"${S.view === view ? ' aria-current="page"' : ''}>${label}</button>`;
-const nav = () => `<nav><span class="brand">CSE Pro Reviewer</span>
+const nav = () => `<nav><span class="brand">${svg('<circle cx="12" cy="12" r="10"/><path d="M7.500 12.500l3 3 6-7"/>')}CSE Pro Reviewer</span>
   ${navButton('front', 'Home')}${navButton('home', 'Quiz')}${navButton('study', 'Reviewer')}${navButton('settings', 'Settings')}
   <button class="primary" data-a="mix">Mock exam</button></nav>`;
 const foot = () => `<footer>${t('Unofficial practice reviewer. Not affiliated with the Civil Service Commission.', 'Unofficial practice reviewer ito at hindi galing sa Civil Service Commission.')}</footer>`;
@@ -158,13 +159,23 @@ const STUDENT = `<svg class="student" viewBox="0 0 320 300" aria-hidden="true">
 
 function front() {
   const days = daysLeft();
+  const batches = Object.values(C).reduce((n, c) => n + c.batches.length, 0);
+  const done = Object.keys(C).reduce((n, k) => n + passed(k), 0);
+  const path = (action, icon, title, text, label, extra = '') => `<article class="path"><span class="icon">${svg(icon)}</span><h3>${title}</h3><p>${text}</p>${extra}<button data-a="${action}">${label}</button></article>`;
   return `${nav()}<section class="hero"><div>
-    ${days > 0 ? `<p class="count"><b>${days}</b><span>${t('days until the exam', 'days bago ang exam')}<br>March 14, 2027</span></p>` : ''}
-    <h1>${t('Pass the CSE Professional.', 'Ipasa natin ang CSE Professional.')}</h1>
-    <p class="lead">${t('Practice by category or take a mock exam. Your score and the correct answers appear after you submit.', 'Mag-practice per category o mag-mock exam. Makikita mo ang score at tamang sagot pagkatapos.')}</p>
-    <div class="row"><button class="primary big" data-a="home">${t('Start reviewing', 'Simulan ang review')}</button><button class="big" data-a="study">${t('Read the reviewer', 'Basahin ang reviewer')}</button><button class="big" data-a="mix">${t('Take a mock exam', 'Mag-mock exam')}</button></div></div>
+    ${days > 0 ? `<p class="count"><b>${days}</b> ${t('days until March 14, 2027', 'days bago ang March 14, 2027')}</p>` : ''}
+    <h1>${t('Pass the', 'Ipasa natin ang')} <mark>CSE Professional.</mark></h1>
+    <p class="lead">${t('Practice by category, read the lessons, then test yourself with a mock exam.', 'Mag-practice per category, basahin ang mga aralin, tapos subukan ang mock exam.')}</p>
+    <div class="row"><button class="cta" data-a="home">${t('Start reviewing', 'Simulan ang review')}</button></div></div>
     <div class="mascot"><div class="bubble"><span id="say">${esc(message().slice(0, typed))}</span></div>${STUDENT}
-      ${canSpeak ? `<button data-a="voice" aria-pressed="${S.voice === 'on'}">${S.voice === 'on' ? t('Turn voice off', 'Patayin ang boses') : t('Turn voice on', 'Buksan ang boses')}</button>` : ''}</div></section>${foot()}`;
+      ${canSpeak ? `<button class="voice" data-a="voice" aria-pressed="${S.voice === 'on'}">${S.voice === 'on' ? t('Turn voice off', 'Patayin ang boses') : t('Turn voice on', 'Buksan ang boses')}</button>` : ''}</div></section>
+    <h2 class="section">${t('How do you want to study?', 'Paano mo gustong mag-review?')}</h2>
+    <div class="paths">
+      ${path('home', CATEGORY.ana.icon, 'Quiz', t('Pass a batch to unlock new questions.', 'Pumasa sa batch para ma-unlock ang bago.'), t('Open quiz', 'Buksan ang quiz'),
+        `<div class="progress"><div class="bar"><i style="width:${done / batches * 100}%"></i></div><small>${done} / ${batches} batches ${t('passed', 'pasado')}</small></div>`)}
+      ${path('study', CATEGORY.vocab.icon, 'Reviewer', t('Short lessons and questions with answers. No timer.', 'Maikling aralin at mga tanong na may sagot. Walang timer.'), t('Start reading', 'Magbasa'))}
+      ${path('mix', CATEGORY.read.icon, 'Mock exam', t('A mix from every category, scored at the end.', 'Halo-halo sa lahat ng category, may score sa dulo.'), t('Take the exam', 'Mag-exam'))}
+    </div>${foot()}`;
 }
 
 function batchButton(key, b) {
@@ -175,7 +186,7 @@ function batchButton(key, b) {
 function home() {
   return `${nav()}<h2>Quiz</h2><p class="soft">${t(`Score ${S.target}% or higher on a batch to unlock the next one.`, `Maka-${S.target}% pataas sa isang batch para ma-unlock ang susunod.`)}</p>
     <div class="row">${select('timed', 'Timer', [['no', t('Off', 'Wala')], ['yes', t(`On (${S.secs} sec per item)`, `Meron (${S.secs} sec/item)`)]])}</div>
-    <div class="grid">${Object.entries(C).map(([k, c]) => `<article class="sheet card"><span class="icon" aria-hidden="true">${CATEGORY[k].icon}</span>
+    <div class="grid">${Object.entries(C).map(([k, c]) => `<article class="sheet card"><span class="icon">${svg(CATEGORY[k].icon)}</span>
       <h3>${catName(k)}</h3><p>${CATEGORY[k][S.lang][1]}<br><b>${passed(k)} / ${c.batches.length} batches ${t('passed', 'pasado')}</b></p>
       <div class="batches">${c.batches.map((_, b) => batchButton(k, b)).join('')}</div></article>`).join('')}</div>
     <div class="sheet mock"><div><h3>Mixed mock exam</h3><span class="soft">${t('A mix from every category and batch.', 'Halo-halo mula sa lahat ng category at batch.')}</span></div>
